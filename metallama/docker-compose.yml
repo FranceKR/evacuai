@@ -1,0 +1,19 @@
+services:
+  flask-app:
+    build: .
+    container_name: flask-app
+    ports:
+      - "5000:5000"
+    volumes:
+      - .:/app
+      - db_data:/app/data
+    environment:
+      - FLASK_ENV=development
+      - OLLAMA_URL=http://host.docker.internal:11434/api/generate
+      - DB_PATH=/app/data/chat_history.db
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+volumes:
+  db_data:

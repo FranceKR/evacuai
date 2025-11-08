@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Emergency Chat - Panic Aware</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: #d32f2f;
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-content h1 {
+            font-size: 18px;
+            font-weight: normal;
+            margin-bottom: 5px;
+        }
+
+        .badges {
+            display: flex;
+            gap: 8px;
+            margin-top: 5px;
+        }
+
+        .badge {
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .emergency-badge {
+            background: #ffeb3b;
+            color: #d32f2f;
+        }
+
+        .panic-badge {
+            background: #ff9800;
+            color: white;
+        }
+
+        button {
+            background: #555;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        button:hover {
+            background: #666;
+        }
+
+        button:disabled {
+            background: #999;
+            cursor: not-allowed;
+        }
+
+        #helpBtn {
+            background: #ff9800;
+            font-weight: bold;
+        }
+
+        #helpBtn:hover:not(:disabled) {
+            background: #f57c00;
+        }
+
+        .chat-box {
+            height: 600px;
+            overflow-y: auto;
+            padding: 20px;
+            background: #fafafa;
+        }
+
+        .message {
+            margin-bottom: 15px;
+            padding: 10px 15px;
+            border-radius: 4px;
+            max-width: 80%;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+        }
+
+        .user {
+            background: #e3f2fd;
+            margin-left: auto;
+        }
+
+        .user.corrected {
+            background: #fff3cd;
+            border: 2px solid #ff9800;
+        }
+
+        .correction-notice {
+            font-size: 11px;
+            color: #666;
+            margin-top: 5px;
+            padding-top: 5px;
+            border-top: 1px solid #ddd;
+        }
+
+        .correction-notice strong {
+            color: #ff9800;
+        }
+
+        .assistant {
+            background: white;
+            border: 1px solid #ddd;
+        }
+
+        .assistant.emergency {
+            background: #fff3e0;
+            border: 2px solid #ff9800;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .assistant.calm {
+            background: #e8f5e9;
+            border: 2px solid #4caf50;
+        }
+
+        .distress-indicator {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: bold;
+            margin-left: 5px;
+        }
+
+        .distress-critical {
+            background: #f44336;
+            color: white;
+        }
+
+        .distress-high {
+            background: #ff9800;
+            color: white;
+        }
+
+        .distress-moderate {
+            background: #ffeb3b;
+            color: #333;
+        }
+
+        .distress-low {
+            background: #4caf50;
+            color: white;
+        }
+
+        .input-box {
+            padding: 15px;
+            border-top: 1px solid #ddd;
+            display: flex;
+            gap: 10px;
+        }
+
+        input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #333;
+        }
+
+        input.panic-mode {
+            border: 2px solid #ff9800;
+            background: #fff8e1;
+        }
+
+        #sendBtn {
+            background: #333;
+            padding: 10px 20px;
+        }
+
+        #sendBtn:hover:not(:disabled) {
+            background: #555;
+        }
+
+        .empty {
+            text-align: center;
+            color: #999;
+            padding: 50px 20px;
+        }
+
+        .loading {
+            color: #999;
+            font-style: italic;
+        }
+
+        .log-box {
+            background: #1a1a1a;
+            color: #0f0;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            padding: 10px;
+            height: 100px;
+            overflow-y: auto;
+            border-top: 1px solid #ddd;
+        }
+
+        .log-line {
+            margin-bottom: 2px;
+        }
+
+        .log-time {
+            color: #888;
+        }
+
+        .log-error {
+            color: #f00;
+        }
+
+        .log-info {
+            color: #0ff;
+        }
+
+        .log-warning {
+            color: #ff0;
+        }
+
+        #mapModal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+        }
+
+        #mapModal.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .map-container {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            width: 90%;
+            max-width: 900px;
+            height: 80%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .map-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .map-header h2 {
+            color: #d32f2f;
+        }
+
+        #map {
+            flex: 1;
+            border-radius: 4px;
+        }
+
+        .close-btn {
+            background: #d32f2f;
+            padding: 10px 20px;
+        }
+
+        .close-btn:hover {
+            background: #b71c1c;
+        }
+
+        .panic-helper {
+            background: #fff3cd;
+            border: 2px solid #ff9800;
+            padding: 10px;
+            margin: 10px 20px;
+            border-radius: 4px;
+            display: none;
+        }
+
+        .panic-helper.active {
+            display: block;
+        }
+
+        .panic-helper h3 {
+            color: #ff9800;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .panic-helper p {
+            font-size: 12px;
+            color: #666;
+            margin: 3px 0;
+        }
+
+        .breathing-animation {
+            display: inline-block;
+            animation: breathe 4s ease-in-out infinite;
+        }
+
+        @keyframes breathe {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="header-content">
+                <h1>🚨 Emergency Chat System</h1>
+                <div class="badges">
+                    <span class="badge emergency-badge">EVACUATION MODE</span>
+                    <span class="badge panic-badge">PANIC DETECTION</span>
+                </div>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button id="helpBtn" onclick="sendHelp()">🆘 HELP</button>
+                <button onclick="clearChat()">Clear</button>
+            </div>
+        </div>
+
+        <div class="panic-helper" id="panicHelper">
+            <h3>😌 Take a Deep Breath <span class="breathing-animation">●</span></h3>
+            <p>I can understand panic typing. Just type naturally - I'll correct it.</p>
+            <p>Type "help" or click 🆘 HELP for immediate evacuation route.</p>
+        </div>
+
+        <div class="chat-box" id="chatBox">
+            <div class="empty">Type a message or click 🆘 HELP for evacuation route<br><small>System can understand panic typing and typos</small></div>
+        </div>
+
+        <div class="input-box">
+            <input type="text" id="messageInput" placeholder="Type anything - even in panic, I'll understand..." />
+            <button id="sendBtn" onclick="send()">Send</button>
+        </div>
+
+        <div class="log-box" id="logBox">
+            <div class="log-line"><span class="log-time">[SYSTEM]</span> Panic-aware emergency system ready</div>
+        </div>
+    </div>
+
+    <div id="mapModal">
+        <div class="map-container">
+            <div class="map-header">
+                <h2>📍 Route to Evacuation Center</h2>
+                <button class="close-btn" onclick="closeMap()">Close</button>
+            </div>
+            <div id="map"></div>
+        </div>
+    </div>
+
+    <script>
+        const sessionId = 'session_' + Date.now();
+        const chatBox = document.getElementById('chatBox');
+        const messageInput = document.getElementById('messageInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const helpBtn = document.getElementById('helpBtn');
+        const logBox = document.getElementById('logBox');
+        const mapModal = document.getElementById('mapModal');
+        const panicHelper = document.getElementById('panicHelper');
+        
+        let map = null;
+        let routeLayer = null;
+        let panicModeActive = false;
+
+        const USER_LOC = { lat: 14.553, lon: 121.052916667 };
+        const EVAC_CENTER = { lat: 14.553694444, lon: 121.048750 };
+
+        messageInput.focus();
+
+        function log(msg, type = 'info') {
+            const time = new Date().toLocaleTimeString();
+            const line = document.createElement('div');
+            line.className = 'log-line';
+            
+            let cls = '';
+            if (type === 'error') cls = 'log-error';
+            if (type === 'info') cls = 'log-info';
+            if (type === 'warning') cls = 'log-warning';
+            
+            line.innerHTML = `<span class="log-time">[${time}]</span> <span class="${cls}">${msg}</span>`;
+            logBox.appendChild(line);
+            logBox.scrollTop = logBox.scrollHeight;
+            
+            while (logBox.children.length > 50) {
+                logBox.removeChild(logBox.firstChild);
+            }
+        }
+
+        // Detect panic typing in real-time
+        messageInput.addEventListener('input', () => {
+            const text = messageInput.value;
+            const hasRepeatedChars = /(.)\1{2,}/.test(text);
+            const isAllCaps = text.length > 3 && text === text.toUpperCase();
+            const hasPanicWords = /help|emergency|fire|flood/i.test(text);
+            
+            if (hasRepeatedChars || isAllCaps || hasPanicWords) {
+                if (!panicModeActive) {
+                    panicModeActive = true;
+                    messageInput.classList.add('panic-mode');
+                    panicHelper.classList.add('active');
+                    log('Panic typing detected - assistance mode activated', 'warning');
+                }
+            } else {
+                if (panicModeActive && text.length < 3) {
+                    panicModeActive = false;
+                    messageInput.classList.remove('panic-mode');
+                    panicHelper.classList.remove('active');
+                }
+            }
+        });
+
+        messageInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !sendBtn.disabled) {
+                send();
+            }
+        });
+
+        function addMessage(text, isUser, metadata = {}) {
+            const empty = chatBox.querySelector('.empty');
+            if (empty) empty.remove();
+
+            const div = document.createElement('div');
+            div.className = 'message ' + (isUser ? 'user' : 'assistant');
+            
+            if (metadata.corrected) {
+                div.classList.add('corrected');
+            }
+            
+            if (metadata.emergency) {
+                div.classList.add('emergency');
+            }
+            
+            if (metadata.calm) {
+                div.classList.add('calm');
+            }
+            
+            // Create message container
+            const messageText = document.createElement('div');
+            messageText.textContent = text;
+            div.appendChild(messageText);
+            
+            // Add distress indicator for user messages (before correction notice)
+            if (isUser && metadata.distressLevel) {
+                const indicator = document.createElement('span');
+                indicator.className = `distress-indicator distress-${metadata.distressLevel}`;
+                indicator.textContent = metadata.distressLevel.toUpperCase();
+                indicator.style.marginTop = '5px';
+                indicator.style.display = 'inline-block';
+                div.appendChild(indicator);
+            }
+            
+            // Add correction notice if applicable
+            if (metadata.corrected && metadata.original !== metadata.corrected) {
+                const notice = document.createElement('div');
+                notice.className = 'correction-notice';
+                notice.innerHTML = `<strong>Understood as:</strong> "${metadata.corrected}"`;
+                div.appendChild(notice);
+            }
+            
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+            return div;
+        }
+
+        function sendHelp() {
+            messageInput.value = 'help';
+            send();
+        }
+
+        function initMap() {
+            if (!map) {
+                map = L.map('map').setView([USER_LOC.lat, USER_LOC.lon], 16);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(map);
+            }
+        }
+
+        function showMapWithRoute(coordinates) {
+            initMap();
+            
+            if (routeLayer) {
+                map.removeLayer(routeLayer);
+            }
+            
+            const latLngs = coordinates.map(coord => [coord[1], coord[0]]);
+            
+            routeLayer = L.polyline(latLngs, {
+                color: '#d32f2f',
+                weight: 5,
+                opacity: 0.7
+            }).addTo(map);
+            
+            L.marker([USER_LOC.lat, USER_LOC.lon], {
+                title: 'Your Location'
+            }).addTo(map).bindPopup('📍 Your Location');
+            
+            L.marker([EVAC_CENTER.lat, EVAC_CENTER.lon], {
+                title: 'Evacuation Center'
+            }).addTo(map).bindPopup('🏥 Evacuation Center');
+            
+            map.fitBounds(routeLayer.getBounds(), { padding: [50, 50] });
+            
+            mapModal.classList.add('active');
+        }
+
+        function closeMap() {
+            mapModal.classList.remove('active');
+        }
+
+        async function send() {
+            const text = messageInput.value.trim();
+            if (!text) return;
+
+            log('Sending: ' + text.substring(0, 50));
+
+            sendBtn.disabled = true;
+            helpBtn.disabled = true;
+            messageInput.disabled = true;
+
+            const isHelpRequest = /help|emergency|evacuate/i.test(text);
+            
+            // Add user message (will be updated with correction info)
+            const userMsgDiv = addMessage(text, true, {});
+            messageInput.value = '';
+            
+            // Reset panic mode
+            panicModeActive = false;
+            messageInput.classList.remove('panic-mode');
+            panicHelper.classList.remove('active');
+
+            const assistantMsg = addMessage('...', false, { emergency: isHelpRequest });
+            assistantMsg.classList.add('loading');
+            let response = '';
+            let tokenCount = 0;
+            let routeCoordinates = null;
+            let correctionInfo = null;
+            let distressLevel = null;
+
+            try {
+                log('Analyzing message...', 'info');
+
+                const res = await fetch('/chat/stream', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        message: text,
+                        session_id: sessionId
+                    })
+                });
+
+                if (!res.ok) {
+                    throw new Error('HTTP ' + res.status);
+                }
+
+                log('Streaming response...', 'info');
+
+                const reader = res.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop();
+                    
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            const data = line.slice(6).trim();
+                            if (data === '[DONE]') {
+                                assistantMsg.classList.remove('loading');
+                                log('Done (' + tokenCount + ' tokens)');
+                                
+                                // Update user message with correction info
+                                if (correctionInfo) {
+                                    chatBox.removeChild(userMsgDiv);
+                                    addMessage(correctionInfo.original, true, {
+                                        corrected: true,
+                                        original: correctionInfo.original,
+                                        corrected: correctionInfo.corrected,
+                                        distressLevel: distressLevel
+                                    });
+                                } else if (distressLevel) {
+                                    // Add distress indicator even without corrections
+                                    chatBox.removeChild(userMsgDiv);
+                                    addMessage(text, true, {
+                                        distressLevel: distressLevel
+                                    });
+                                }
+                                
+                                // Show map if we have coordinates
+                                if (routeCoordinates) {
+                                    log('Displaying evacuation route', 'info');
+                                    showMapWithRoute(routeCoordinates);
+                                }
+                                break;
+                            }
+                            try {
+                                const json = JSON.parse(data);
+                                if (json.log) {
+                                    const logType = json.log.includes('⚠️') ? 'warning' : 'info';
+                                    log(json.log, logType);
+                                    
+                                    // Extract distress level from log
+                                    if (json.log.includes('Distress level:')) {
+                                        const match = json.log.match(/Distress level: (\w+)/);
+                                        if (match) {
+                                            distressLevel = match[1].toLowerCase();
+                                        }
+                                    }
+                                }
+                                if (json.token) {
+                                    tokenCount++;
+                                    response += json.token;
+                                    assistantMsg.textContent = response;
+                                    chatBox.scrollTop = chatBox.scrollHeight;
+                                    
+                                    // Add calm class if response starts with calming prefix
+                                    if (tokenCount < 50 && /understand|calm|breath/i.test(response)) {
+                                        assistantMsg.classList.add('calm');
+                                    }
+                                    
+                                    if (tokenCount % 10 === 0) {
+                                        log(tokenCount + ' tokens...');
+                                    }
+                                }
+                                if (json.correction_made) {
+                                    correctionInfo = {
+                                        original: json.original,
+                                        corrected: json.corrected
+                                    };
+                                    log('Message corrected: ' + json.corrected, 'warning');
+                                }
+                                if (json.route_coordinates) {
+                                    routeCoordinates = json.route_coordinates;
+                                }
+                                if (json.error) {
+                                    log('Error: ' + json.error, 'error');
+                                }
+                            } catch (e) {}
+                        }
+                    }
+                }
+
+                if (response) {
+                    assistantMsg.textContent = response;
+                    assistantMsg.classList.remove('loading');
+                }
+                
+            } catch (error) {
+                assistantMsg.textContent = 'Error: ' + error.message;
+                assistantMsg.classList.remove('loading');
+                log('Error: ' + error.message, 'error');
+            }
+
+            sendBtn.disabled = false;
+            helpBtn.disabled = false;
+            messageInput.disabled = false;
+            messageInput.focus();
+        }
+
+        async function clearChat() {
+            if (!confirm('Clear chat history?')) return;
+            
+            log('Clearing history...');
+            
+            try {
+                await fetch('/clear', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ session_id: sessionId })
+                });
+                
+                chatBox.innerHTML = '<div class="empty">Chat cleared - Panic detection active</div>';
+                log('History cleared');
+            } catch (error) {
+                log('Error: ' + error.message, 'error');
+                alert('Error: ' + error.message);
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && mapModal.classList.contains('active')) {
+                closeMap();
+            }
+        });
+
+        // Show panic helper on first interaction
+        let hasInteracted = false;
+        messageInput.addEventListener('focus', () => {
+            if (!hasInteracted) {
+                hasInteracted = true;
+                setTimeout(() => {
+                    panicHelper.classList.add('active');
+                    setTimeout(() => {
+                        panicHelper.classList.remove('active');
+                    }, 5000);
+                }, 500);
+            }
+        });
+    </script>
+</body>
+</html>
